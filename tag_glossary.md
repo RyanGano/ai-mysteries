@@ -51,27 +51,30 @@ Meanings only — not guaranteed exhaustive; see step 2 for the authoritative li
 | `Aviation` | an airplane/flight setting is central |
 | `Blackmail` | someone is pressured with a secret — a note, a threat, a "you know what I know" — and the mystery turns on who holds the secret and what it made the victim do |
 | `Camp` | a summer camp, scout camp, or overnight-camp session is the setting — a temporary community of kids and counselors with its own jobs, rules and rituals |
+| `Church` | a church, abbey, monastery, or religious practice — a pilgrimage, a parish, a bell tower — is the setting or load-bearing to the mystery |
 | `Circus` | a circus, carnival, or traveling show is the setting — the mystery turns on the outfit's own trades, rigging, stock, or the way a show lives and moves together (not a stage production; that's `Theater`) |
 | `Cozy` | low-stakes, warm-toned, no violence |
 | `Craft` | a hand trade is central — carving, quilting, casting, joinery; the mystery turns on how the thing was made, repaired, or faked |
 | `Death` | a death occurs but murder is ambiguous or contested |
 | `Energy` | a power project or energy supply — a wind farm, a dam, a mine, a grid — is load-bearing to the stakes; the mystery turns on who gains or loses when it is built, sited, or stopped (the machinery itself as a system is `Technology`) |
 | `Family` | a family relationship — parent and child, siblings, a marriage — is load-bearing to the mystery's stakes or a suspect's motive |
+| `Farming` | a working farm, vineyard, orchard, or other land worked for a living is the setting — the mystery turns on a crop, a harvest, livestock-keeping, or who holds the land (a hobby plot or show garden is `Gardening`) |
 | `Film` | movies as a business or a craft are central — a cinema, a drive-in, a projection booth, a print or a reel; the mystery turns on how a picture gets shown, shipped, or stopped (not a stage production; that's `Theater`) |
 | `Finance` | money itself is the subject: an investment, a fund, a bank book, shares or a wager on lives. The mystery turns on who gets paid, how much and when (a stolen object is `Theft`) |
 | `Food` | cooking, a food stall, a kitchen, or a dish is load-bearing — the mystery turns on what gets made, sold, priced, or given away (a garden that grows it is `Gardening`; a farm is `Farming`) |
 | `Friendship` | a group of friends, and what they owe each other, is load-bearing — the mystery turns on who knows whom well enough to notice, cover, or impersonate (a blood or married relationship is `Family`) |
 | `Future` | set on Earth in a recognizable future (decades ahead, not off-world) where what has changed — the climate, the machines, how a place runs — is load-bearing to the mystery (a station or ship in space is `Space`) |
-| `Games` | a game, puzzle, or played competition is central — an escape room, a puzzle chain, a games night (not an athletic contest; that's `Sport`) |
-| `Gardening` | growing things is central — an allotment, a garden, a greenhouse, a horticultural show |
+| `Games` | a game, puzzle, or played competition is central — an escape room, a puzzle chain, a games night (chess and spelling bees count here; an athletic contest is `Sport`) |
+| `Gardening` | growing things for love or show is central — an allotment, a garden, a greenhouse, a horticultural show (land worked for a living is `Farming`) |
 | `Haunted` | a haunting/ghost premise is central (real or staged) |
 | `Historical` | set in a distinct past era (not present-day) |
+| `Hostage` | someone is held against their will — a siege, a hold-up, a kidnapping — and the mystery runs through that standoff |
 | `Journalism` | a newspaper, newsroom, or broadcast news operation is central to the mystery |
 | `Kid Friendly` | suitable for young readers (simple vocabulary, no violence) |
 | `Labor` | a union, strike, or labor dispute is load-bearing to the story's stakes or a suspect's motive |
 | `Legal` | a court, trial, jury, or legal proceeding is the setting or the frame — the mystery turns on a process with rules about what may be said, written down, or taken out of a room |
 | `Library` | a library, archive, or a collection of books/records is the setting or the subject of the mystery |
-| `Medical` | hospital/clinical setting or medical negligence is central |
+| `Medical` | hospital/clinical setting, a sanatorium or curative baths, or medical negligence is central |
 | `Military` | an armed-services setting or chain of command is load-bearing — a wartime post, a ship's company, a unit under orders; the mystery turns on rank, doctrine, or what gets reported up |
 | `Murder` | at least one suspect is a deliberate killer |
 | `Museum` | a museum, planetarium, or public collection is the setting — the mystery turns on an accessioned object, its case, its label, or the paperwork behind it |
@@ -86,14 +89,17 @@ Meanings only — not guaranteed exhaustive; see step 2 for the authoritative li
 | `School` | a school setting (classroom, gym, playground, the crossing outside) is central |
 | `Science` | a science experiment, project, or fair is central — the mystery turns on how a real reaction or test works (a lab's machinery or an industrial system is `Technology`) |
 | `Space` | a space station/off-world setting is central |
-| `Spa` | a bathhouse, baths, or curative-water establishment is the setting — the mystery turns on the place where people go to be bathed, heated, or treated |
 | `Sport` | a sporting competition or event is central |
 | `Technology` | tech system or industrial setting is load-bearing to the plot |
 | `Theater` | a stage/theatrical production setting is central |
 | `Theft` | a genuine theft of a valuable object is the crime (a real culprit, not a misunderstanding) |
 | `Wedding` | wedding or ceremony setting |
 | `Western` | frontier/Western US historical setting |
-| `Wine` | a vineyard/winery/winemaking setting is central |
+| `Wilderness` | a remote, hard-to-reach natural setting — a mountain lookout, a desert crossing, a polar station, deep backwoods — where the isolation itself shapes what anyone could do |
+
+Retired by consolidation (don't re-add): `Wine` (use `Farming`), `Spa` (use `Medical`), `Travel`
+(too broad to filter on — tag the mode or the purpose instead: `Railway`, `Nautical`, `Aviation`,
+`Church`).
 
 Deliberately **not** a tag: `Mystery`. Every book on the site is a whodunit with an investigator,
 so the tag carries no filtering signal — don't re-add it.
