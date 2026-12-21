@@ -31,20 +31,67 @@ function projectDir() {
   return hit ? path.join(base, hit) : null;
 }
 
-const RATES = { fable: [10, 50], opus: [5, 25], sonnet: [3, 15], haiku: [1, 5] };
+// $/MTok: [input, output, cache read]. First substring match wins, so specific versions go first.
+// Source: https://platform.claude.com/docs/en/about-claude/pricing
+const RATES = {
+  "fable-5-2": [8, 40, 0.2],
+  "fable-5-1": [10, 50, 0.25],
+  fable: [10, 50, 1],
+  "opus-5-6": [4, 20, 0.2],
+  "opus-5-5": [4, 20, 0.2],
+  opus: [5, 25, 0.5],
+  "sonnet-5-6": [2, 10, 0.1],
+  "sonnet-5-5": [2, 10, 0.1],
+  "sonnet-5": [2, 10, 0.2],
+  sonnet: [3, 15, 0.3],
+};
 const rateFor = (model) => {
   for (const [k, v] of Object.entries(RATES)) if (model.includes(k)) return v;
   return null;
 };
 
+// A subagent's turns live in <session>/subagents/*.jsonl, not in the parent's transcript.
+function subagentFiles(file) {
+  const dir = path.join(file.replace(/\.jsonl$/, ""), "subagents");
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { recursive: true })
+    .filter((f) => f.endsWith(".jsonl"))
+    .map((f) => path.join(dir, f));
+}
+
+function priceResponses(responses) {
+  const perModel = new Map();
+  for (const { model, u } of responses.values()) {
+    const r = rateFor(model);
+    if (!r) continue;
+    const write = u.cache_creation_input_tokens || 0;
+    const write1h = u.cache_creation?.ephemeral_1h_input_tokens || 0;
+    const cur = perModel.get(model) || { cost: 0, out: 0, turns: 0 };
+    cur.cost +=
+      ((u.input_tokens || 0) * r[0] +
+        (u.output_tokens || 0) * r[1] +
+        (u.cache_read_input_tokens || 0) * r[2] +
+        (write - write1h) * r[0] * 1.25 +
+        write1h * r[0] * 2) /
+      1e6;
+    cur.out += u.output_tokens || 0;
+    cur.turns++;
+    perModel.set(model, cur);
+  }
+  return perModel;
+}
+
 function readSession(file) {
   const events = [];
-  const perModel = new Map();
+  // One API response is logged as one record per content block, each repeating the same usage, so
+  // key by message id: summing per record overstates a run 2-5x.
+  const responses = new Map();
   const tools = new Map();
-  let turns = 0;
   let bookId = null;
 
-  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+  const lines = [file, ...subagentFiles(file)].flatMap((f) => fs.readFileSync(f, "utf8").split("\n"));
+  for (const line of lines) {
     if (!line.trim()) continue;
     let d;
     try {
@@ -56,23 +103,7 @@ function readSession(file) {
     const m = d.message || {};
     const u = m.usage;
 
-    if (u) {
-      turns++;
-      const model = String(m.model || "");
-      const r = rateFor(model);
-      if (r) {
-        const cur = perModel.get(model) || { cost: 0, out: 0, turns: 0 };
-        cur.cost +=
-          ((u.input_tokens || 0) * r[0] +
-            (u.output_tokens || 0) * r[1] +
-            (u.cache_read_input_tokens || 0) * r[0] * 0.1 +
-            (u.cache_creation_input_tokens || 0) * r[0] * 1.25) /
-          1e6;
-        cur.out += u.output_tokens || 0;
-        cur.turns++;
-        perModel.set(model, cur);
-      }
-    }
+    if (u) responses.set(m.id || d.uuid, { model: String(m.model || ""), u });
 
     if (m.role === "assistant" && Array.isArray(m.content)) {
       for (const b of m.content) {
@@ -88,7 +119,8 @@ function readSession(file) {
       }
     }
   }
-  return { events, perModel, tools, turns, bookId };
+  events.sort((a, b) => a.ts - b.ts);
+  return { events, perModel: priceResponses(responses), tools, turns: responses.size, bookId };
 }
 
 // Infer the phase from what exists on disk plus what the agent last touched. Cheaper and more
