@@ -19,6 +19,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { shipConfig } = require("./lib/private-data.cjs");
 
 const ROOT = path.join(__dirname, "..");
 const W = 1024;
@@ -68,8 +69,11 @@ function readPrompt(bookId) {
 }
 
 async function callWorkersAi(model, prompt, { seed, steps }) {
-  const acct = process.env.CF_ACCOUNT_ID;
-  const token = process.env.CF_API_TOKEN;
+  // In a Claude cloud session the token is a network secret: the proxy adds the real Authorization
+  // header on the way out, so the script only needs to send something in its place.
+  const cloud = process.env.CLAUDE_CODE_REMOTE === "true";
+  const acct = process.env.CF_ACCOUNT_ID || (cloud ? shipConfig().cloudflareAccountId : undefined);
+  const token = process.env.CF_API_TOKEN || (cloud ? "added-by-proxy" : undefined);
   if (!acct || !token) throw new Error("Set CF_ACCOUNT_ID and CF_API_TOKEN (env or .env).");
   const url = `https://api.cloudflare.com/client/v4/accounts/${acct}/ai/run/${model}`;
   const body = { prompt };
