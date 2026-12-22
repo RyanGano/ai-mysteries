@@ -243,46 +243,39 @@ Checklist:
 
 ## 4. Ship (cover, seed, verify)
 
-All of this runs from the repo root after `az login` (you hold *Data Contributor* on
-the `books` database and management access to the cover assets storage account). The
-literal Cosmos endpoint and assets-account name are subscription-specific and kept out of
-this public file — the agent has them; otherwise pass `--endpoint` (or set
-`COSMOS_ENDPOINT`).
+Book data lives in a private repo linked into this one (`node scripts/link-private-data.cjs`).
+Pushing it there is what publishes a book: that repo's workflow uploads changed covers, then runs
+`seed` and `diff` against Cosmos. You need push access to the private repo, not an Azure sign-in.
 
-**a. Generate + upload the cover image.** Generate it (free, via Cloudflare Workers AI)
-from `docs/<bookId>/CoverPrompt.md`, then push the result to the assets account's `covers`
-container as `<bookId>.webp`:
+**a. Generate the cover image** (free, via Cloudflare Workers AI) from `docs/<bookId>/CoverPrompt.md`,
+and look at it before shipping:
 
 ```
 node scripts/gen-cover.cjs <bookId>     # writes ai-mysteries-web/public/covers/<bookId>.webp
+```
+
+`coverImage` in `meta.json` must be the cover's public blob URL, ending in `/covers/<bookId>.webp`.
+
+**b. Ship:**
+
+```
+node scripts/ship-book.cjs <bookId>
+```
+
+It stamps the book's `version` (a UTC timestamp in `meta.json`, bumped whenever the content changed),
+refuses to run if any other book has unshipped changes, pushes, and waits for prod. It then runs
+`verify-book.cjs` against prod. The book is not shipped until that passes.
+
+**If the workflow is broken**, ship by hand after `az login`. The endpoint and account name are in
+the private repo's `ship.config.json`:
+
+```
 az storage blob upload --account-name <assets-account> -c covers \
   -n <bookId>.webp -f ai-mysteries-web/public/covers/<bookId>.webp \
   --overwrite --content-type image/webp --auth-mode key
-```
-
-Use `--auth-mode key` (the logged-in identity may only hold *Blob Data Reader* on the assets
-account; key auth works as long as you have management access to list the account's keys).
-Confirm `coverImage` in `meta.json` is the public URL of that blob and that it loads in a
-browser (anonymous, not just locally) — `curl -I` it and expect `200` + `image/webp`.
-
-**b. Seed + verify Cosmos:**
-
-```
 dotnet run --project ai-mysteries-tools -- seed --endpoint <cosmos-uri>
 dotnet run --project ai-mysteries-tools -- diff --endpoint <cosmos-uri>   # must report in sync
 ```
-
-`seed` is version-based: it stamps the book's `version` (a UTC timestamp written to `meta.json`,
-auto-bumped whenever the content changed) and pushes only books whose local version is newer than
-Cosmos's. A new book is always newer (it's absent from Cosmos), so the first `seed` pushes it and
-bumps the global content version once, which the prod API reloads off of. `diff` then compares
-just the per-book versions (cheap); use `full-diff` if you want a deep field-by-field check.
-
-**c. Confirm it's live on prod.** Within one refresh poll (~60s) the production API serves the
-book with no App Service restart and no front-end/API deploy. Verify it actually went live:
-poll the prod API's `/api/books` until the new title appears, resolve one of the book's ending
-codes against prod, and re-check the public cover URL. The book is not shipped until prod
-serves it.
 
 That's it. The prod API picks the book up from Cosmos within one refresh poll (~60s) — no
 App Service restart, no front-end or API deploy. The landing page then lists the book.

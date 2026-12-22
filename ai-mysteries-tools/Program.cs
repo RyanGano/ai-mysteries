@@ -19,18 +19,20 @@ using Microsoft.Azure.Cosmos;
 //   dotnet run --project ai-mysteries-tools -- diff      [options]   compare versions, exit 1 on drift
 //   dotnet run --project ai-mysteries-tools -- full-diff [options]   deep content compare, exit 1 on drift
 //   dotnet run --project ai-mysteries-tools -- stats     [options]   report per-book random-reveal counts
+//   dotnet run --project ai-mysteries-tools -- stamp     [--check]   version changed books, no Azure needed
 //
 // Options (fall back to env vars, then defaults):
 //   --endpoint  <uri>   Cosmos account URI         (env COSMOS_ENDPOINT)            required
 //   --database  <name>  database name              (env COSMOS_DATABASE)            default books
 //   --container <name>  container name             (env COSMOS_CONTAINER)           default content
 //   --content   <path>  Content root on disk       (env CONTENT_ROOT)               default ai-mysteries-api/Content
+//   --check             (stamp only) change nothing; exit 1 if any book still needs a stamp
 //   --force             (pull only) overwrite every local book regardless of version
 
 var verb = args.FirstOrDefault()?.ToLowerInvariant().Replace('_', '-');
-if (verb is not ("sync" or "seed" or "pull" or "diff" or "full-diff" or "stats"))
+if (verb is not ("sync" or "seed" or "pull" or "diff" or "full-diff" or "stats" or "stamp"))
 {
-    Console.Error.WriteLine("Usage: sync | seed | pull | diff | full-diff | stats   [--endpoint <uri>] [--database <name>] [--container <name>] [--content <path>] [--force]");
+    Console.Error.WriteLine("Usage: sync | seed | pull | diff | full-diff | stats | stamp   [--endpoint <uri>] [--database <name>] [--container <name>] [--content <path>] [--force] [--check]");
     return 2;
 }
 
@@ -41,6 +43,10 @@ var contentRoot = Path.GetFullPath(opts.GetValueOrDefault("content")
 var database = opts.GetValueOrDefault("database") ?? Environment.GetEnvironmentVariable("COSMOS_DATABASE") ?? "books";
 var container = opts.GetValueOrDefault("container") ?? Environment.GetEnvironmentVariable("COSMOS_CONTAINER") ?? "content";
 var endpoint = opts.GetValueOrDefault("endpoint") ?? Environment.GetEnvironmentVariable("COSMOS_ENDPOINT");
+
+// stamp works on local files alone, so it runs where there is no Azure sign-in (a cloud session).
+if (verb == "stamp")
+    return StampLocal(contentRoot, opts.ContainsKey("check"));
 
 if (string.IsNullOrWhiteSpace(endpoint))
 {
@@ -247,6 +253,27 @@ static async Task<int> Stats(Container container)
     }
     Console.WriteLine($"Total random reveals across {rows.Count} book(s): {rows.Sum(r => r.Reads)}.");
     return 0;
+}
+
+// stamp: validate every local book and give the changed ones a fresh version, without touching
+// Cosmos. With check, write nothing and fail if any book would be stamped, so the shipping workflow
+// can refuse data whose version was never committed.
+static int StampLocal(string contentRoot, bool check)
+{
+    if (!check)
+    {
+        Console.WriteLine($"{LoadAndStampLocal(contentRoot).Count} book(s) stamped and valid.");
+        return 0;
+    }
+
+    var books = new FileBookSource(contentRoot).LoadAll().ToList();
+    foreach (var raw in books)
+        BookStore.Build(raw);
+    var stale = books.Where(b => LocalVersions.Resolve(b).Modified).Select(b => b.Id).ToList();
+    foreach (var id in stale)
+        Console.Error.WriteLine($"  \"{id}\": changed since its last stamp");
+    Console.WriteLine($"{books.Count} book(s) checked, {stale.Count} need a stamp.");
+    return stale.Count > 0 || books.Count == 0 ? 1 : 0;
 }
 
 // Load every local book, validate it (dup-code / weight checks via BookStore.Build), and resolve

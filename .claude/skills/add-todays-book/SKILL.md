@@ -8,7 +8,11 @@ description: Build and ship "today's book" from the queue. Use when the user say
 The daily ritual: turn the next queued premise into a finished book **live on the production
 site**, then keep the bookkeeping straight.
 
-Two gitignored, local-only files:
+All book data (`docs/`, `Content/`, covers) lives in the private repo `ai-mysteries-private` and is
+linked into this one. If `docs/` is missing, run `node scripts/link-private-data.cjs`. In a cloud
+session, run `bash scripts/cloud-setup.sh` first; it does that and the rest of the setup.
+
+Two files there drive this ritual:
 
 - [`docs/book-ideas.md`](../../../docs/book-ideas.md) — the **active queue**: only `⬜ queued`
   (and momentary `🛠 in progress`) ideas. This is the only idea file you read when building a
@@ -19,7 +23,8 @@ Two gitignored, local-only files:
 
 ## Procedure
 
-1. **Check, then read the queue.** First run `node scripts/queue-check.cjs`. A `FAIL` means an
+1. **Check, then read the queue.** First run `node scripts/ship-book.cjs --sync` to pull the latest
+   data, since books are built on more than one machine. Then run `node scripts/queue-check.cjs`. A `FAIL` means an
    earlier build shipped a book but left its row in the queue: fix that bookkeeping first (delete
    the row; the archive already has it) and note it under `NOTES / BLOCKERS`. A `warn` about an
    in-progress row means an earlier build was interrupted, so check whether that book is actually
@@ -77,7 +82,7 @@ Two gitignored, local-only files:
    - **Spoiler rules:** all book data + design docs stay in gitignored locations; nothing
      committed names codes, culprits, or clue maps.
    - **Report only what you observed.** Any tracker you list as updated in the run summary
-     (queue row removed, archive/registry/tally rows added, memory saved) must be something this
+     (queue row removed, archive/registry/tally rows added, shipped-books line added) must be something this
      run **read back** after writing, or confirmed with `queue-check.cjs --end`. Never copy the
      checklist into the summary as if it were a result. If a step wasn't done or wasn't checked,
      say so.
@@ -115,13 +120,18 @@ Two gitignored, local-only files:
        hand-run checklist; **don't hand-roll `curl` or inline `node -e` checks**, and don't re-measure
        word counts. If `book-stats` reports a `wordCount` mismatch, fix `meta.json` — the catalog
        reads that field.
-     - **Phase 7** — cover upload, `seed`, `diff` in sync (commands in `put_book_in_site.md` §4),
-       then `node scripts/verify-book.cjs <bookId> --api <prod base URL> --wait 90` to confirm live.
+     - **Phase 7** — `node scripts/ship-book.cjs <bookId>`. It stamps the book, pushes it to the
+       private repo (whose workflow uploads the cover and seeds Cosmos), then waits and runs
+       `verify-book` against prod. Allow it up to 15 minutes. If it fails, read the private repo's
+       latest "Ship books" run before retrying.
+     - **Bookkeeping, only after the book is confirmed live** — write the tracker edits below, run
+       `node scripts/queue-check.cjs --end`, then `node scripts/ship-book.cjs --save "Record <title>"`
+       so the next machine sees them.
      - Length is **not** its call: if `book-stats` says the book is off-target, report the number.
        Do not trim or pad the prose to chase it.
    - the **bookkeeping you have already composed** (see step 5): the queue row to **delete** from
      `docs/book-ideas.md`, plus the archive row, registry fingerprint row, gender-tally row and
-     `shipped-books.md` memory line to append. Then it only has to write files, not invent content
+     `docs/shipped-books.md` line to append. Then it only has to write files, not invent content
      it can't know. Name the deletion explicitly, because it is the step that gets dropped;
    - the standing rules it could otherwise violate: **nothing book-specific gets committed**
      (`Content/`, `docs/`, `public/covers/` are gitignored — `git status` must come back clean of
@@ -129,7 +139,7 @@ Two gitignored, local-only files:
      left behind anywhere in the repo** (see *Temp files* under Notes) — `git status --short` at
      the end must show no stray `.tmp*` / scratch helper;
    - a request to report back: `check-xrefs` result, `verify-book` pass/fail counts for **both** the
-     local and prod runs, the `book-stats` length verdict, the seeded content version, `diff` status,
+     local and prod runs, the `book-stats` length verdict, the pushed commit from both `ship-book` runs,
      and any check that failed or was skipped.
 
    **You still own the outcome, but that means reading its report, not re-running its work.** The
@@ -167,8 +177,8 @@ Two gitignored, local-only files:
      in progress or not. Then read back the tail of the archive, registry and tally, and list only
      what you saw in the run summary.
 
-6. **Record the book in memory — one line, no new file.** Append a single line to the
-   `shipped-books.md` memory (the hub of all shipped books), in its existing format:
+6. **Record the shipped book — one line, no new file.** Append a single line to
+   `docs/shipped-books.md` (the hub of all shipped books), in its existing format:
    `- <Title> (<bookId>) — Nth book (short setting), shipped <date>`. Do **not** create a
    per-book memory file and do **not** add anything to `MEMORY.md`: the index is loaded every
    session and has a size cap, and one line per book is what filled it. The registry row + the
@@ -207,7 +217,7 @@ Two gitignored, local-only files:
    welcome — a reader who likes a given flavor (romance, cozy, period whodunit, kid-friendly)
    should find a few matches. Just don't let a batch cluster on one gimmick (not everything in
    space or the Jurassic), and don't clone a shipped book wholesale. Light overlap is fine. Skim
-   the `shipped-books.md` memory so you know what already exists.
+   `docs/shipped-books.md` so you know what already exists.
 5. Deliberately spread the **crime type** (death/murder · kid-friendly · theft/loss ·
    no-crime/misunderstanding) **and reader appeal** — keep a recurring romance lane (kept to
    kissing/dating/holding hands per `CLAUDE.md` content boundaries), plus cozy, period, and
@@ -245,6 +255,7 @@ once built rows move to the archive — don't reuse a number).
   remember in-session becomes a flag every future build has to rediscover. Don't stop the build to
   fix tooling, and don't quietly lower a check to get past it.
 - The queue file and all book content are gitignored — editing them is **not** a site-code
-  change and needs no redeploy. Don't commit the queue or book data.
+  change and needs no redeploy. Never commit them to this public repo; `ship-book.cjs` commits them to
+  the private one.
 - If no row is `⬜ queued` and you can't find the file, tell the user the backlog is missing
   rather than inventing a book on the spot.

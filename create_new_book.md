@@ -686,26 +686,15 @@ proving it *doesn't* appear tells you nothing. Just confirm the value is a fresh
 ## Phase 7 — Ship (turn-key, and not optional)
 
 **This phase is mandatory unless the user told you to stop short.** A book that only exists
-under `Content/` is unfinished — "done" means *live on the production site*. **The exact commands
-(cover upload, seed, diff, the prod endpoints) live in `put_book_in_site.md` §4 — run them from
-there; this is just the checklist.** From the repo root, after `az login`:
+under `Content/` is unfinished — "done" means *live on the production site*. **The commands live in `put_book_in_site.md` §4; this is just the checklist.** From the repo root:
 
-1. **Cover** — uploaded to the assets blob `covers` container as `<bookId>.webp`; `coverImage` in
-   `meta.json` points at that public URL and it loads anonymously (`200 image/webp`).
-2. **Seed + verify** — `seed` pushes the book and bumps the global version; `diff` must report in
-   sync (`full-diff` for a deep check).
-3. **No site push** — a new book is data-only (`Content/` + `public/covers/` are gitignored). Push
-   only if the brief required a genuine generic UI/API change — the rare exception.
-4. **Confirm live** — within one refresh poll (~60s) prod serves it with no restart/redeploy. One
-   command does the whole confirmation, polling until the book appears rather than guessing a sleep:
-
-   ```
-   node scripts/verify-book.cjs <bookId> --api <prod base URL> --wait 90
-   ```
-
-   (The prod host is in the local runbook, not this repo.) This runs the same assertions as Phase 6
-   against production, so "confirmed live" means catalog entry, chapters, random draws, a code
-   round-trip and the public cover URL — not just that the title showed up.
+1. **Cover** — generated and looked at; `coverImage` in `meta.json` is its public URL.
+2. **Ship** — `node scripts/ship-book.cjs <bookId>` pushes the book to the private data repo, whose
+   workflow uploads the cover and seeds Cosmos. The script then waits and runs `verify-book.cjs`
+   against prod: catalog entry, chapters, random draws, a code round-trip and the cover URL.
+3. **Record it** — update the trackers, then `node scripts/ship-book.cjs --save "Record <title>"`.
+4. **No site push** — a new book is data-only. Push this repo only if the brief required a genuine
+   generic UI/API change — the rare exception.
 
 ---
 

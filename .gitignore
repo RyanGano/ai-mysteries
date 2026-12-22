@@ -19,15 +19,17 @@ source_materials/
 # Book content lives in Cosmos DB, not in the repo. The files under Content/ are the local
 # authoring copy (source of truth for the gen-xrefs pipeline) and are seeded into Cosmos via
 # the ai-mysteries-tools `seed` command. Never commit book data.
-ai-mysteries-api/Content/
+# These paths are links into the private data repo (scripts/link-private-data.cjs). Keep them
+# without a trailing slash: `docs/` matches only a real folder, so a link would show up here.
+ai-mysteries-api/Content
 
 # internal planning/reference docs (never commit)
-plans/
-docs/
+plans
+docs
 
 # Local-only cache of cover art for offline dev testing. The covers are served in prod from
 # their absolute blob URLs (meta.json coverImage); these downloaded copies are never committed.
-ai-mysteries-web/public/covers/
+ai-mysteries-web/public/covers
 
 # Vite / TypeScript build cache
 *.local

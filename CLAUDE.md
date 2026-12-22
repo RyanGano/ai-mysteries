@@ -39,6 +39,22 @@ local newer → push, Cosmos newer → pull, equal → skip. This keeps the requ
 are added. `diff` is the cheap default check; `full-diff` is the old field-by-field compare —
 slower, but catches a version that was never bumped or a doc edited out of band.
 
+`dotnet run --project ai-mysteries-tools -- stamp` does only the version stamping, with no Azure
+sign-in (`--check` writes nothing and fails if a book needs a stamp).
+
+### Private data repo
+
+`docs/`, `ai-mysteries-api/Content/` and `ai-mysteries-web/public/covers/` are links into a clone of
+the private repo `ai-mysteries-private`, because this repo is public. It is the source of truth for
+book data, shared by the laptop and the cloud build. **Pushing book data to its `main` publishes it.**
+
+```
+node scripts/link-private-data.cjs          # create the links (once per clone or worktree)
+node scripts/ship-book.cjs --sync           # pull the latest data before working on a book
+node scripts/ship-book.cjs <bookId>         # publish a book and confirm it on prod (no Azure sign-in)
+node scripts/ship-book.cjs --save "message" # push doc/tracker edits; refuses book changes
+```
+
 `--endpoint` can also come from `COSMOS_ENDPOINT`; `--database`/`--container`/`--content` have
 defaults (`books` / `content` / `ai-mysteries-api/Content`). The Tools project is
 local-only and never deployed.
@@ -213,8 +229,8 @@ Two projects:
     stay out of the content fingerprint/sync, so re-seeding a book never resets them. See
     `Services/CosmosDocuments.cs` for the document contract.
 
-  The book data files under `Content/` are **gitignored** (not in the repo) — they are the local
-  authoring source of truth, seeded into Cosmos by `ai-mysteries-tools`. The structure is
+  The book data files under `Content/` are **gitignored** here — they live in the private data repo
+  (see *Private data repo* above) and are seeded into Cosmos by `ai-mysteries-tools`. The structure is
   book-agnostic; routing keys off `{bookId}` and each book is its own Cosmos partition.
 - **`ai-mysteries-tools/`** — local-only console (`sync`/`seed`/`pull`/`diff`/`full-diff`/`stats`) that
   reconciles content between the on-disk files and Cosmos by per-book version (see the Commands
@@ -614,8 +630,9 @@ scripted in [`infra/azure-setup.ps1`](infra/azure-setup.ps1).
 - **App settings (prod)**: `ContentSource=Cosmos`, `Cosmos__Endpoint/Database/Container`,
   `Cors__AllowedOrigins__0=<SWA origin>` (locks CORS to the front end; localhost stays
   dev-only). Then set the SWA's `VITE_API_BASE_URL` to the web app URL and redeploy the front end.
-- **Data flow**: edit content locally → `ai-mysteries-tools seed` (or `sync`) stamps the changed
-  book's version and pushes it to Cosmos → `diff` proves per-book parity before deploy (`full-diff`
+- **Data flow**: edit content locally → `scripts/ship-book.cjs` stamps it and pushes it to the private
+  repo, whose workflow signs in through GitHub OIDC and runs `seed`. By hand:
+  `ai-mysteries-tools seed` (or `sync`) stamps the changed book's version and pushes it to Cosmos → `diff` proves per-book parity before deploy (`full-diff`
   for a deep check). Order the first time: run `infra/azure-setup.ps1` → `seed` → deploy API → set
   `VITE_API_BASE_URL`.
 
